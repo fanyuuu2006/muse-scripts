@@ -54,6 +54,28 @@ def _runs(indices):
     return result
 
 
+def _value_runs(values):
+    """摘要相鄰相同 counter 的 run；同 payload 多 Sample 時這是預期現象。"""
+    if not len(values):
+        return [], 0
+    lengths, seen, repeated_after_break = [], set(), 0
+    previous = int(values[0])
+    length = 1
+    seen.add(previous)
+    for value in values[1:]:
+        value = int(value)
+        if value == previous:
+            length += 1
+            continue
+        lengths.append(length)
+        if value in seen:
+            repeated_after_break += 1
+        seen.add(value)
+        previous, length = value, 1
+    lengths.append(length)
+    return lengths, repeated_after_break
+
+
 def _boundary_distance(index, boundary_starts):
     if not boundary_starts:
         return None
@@ -95,6 +117,7 @@ def analyze_preset(data, description, chunks):
     packet_deltas = ((packet_indices[1:] - packet_indices[:-1]) & 0xFFFF)[packet_changes]
     packet_previous = packet_indices[:-1][packet_changes]
     packet_current = packet_indices[1:][packet_changes]
+    counter_run_lengths, counter_repeated_after_break = _value_runs(counters)
 
     def issue_summary(indices):
         distances = [_boundary_distance(int(index) + 1, boundary_starts) for index in indices]
@@ -131,6 +154,11 @@ def analyze_preset(data, description, chunks):
             "相鄰 Sample counter 改變次數": int(np.count_nonzero(counter_changed)),
             "相鄰 Sample counter 不變次數": int(len(counter_changed) - np.count_nonzero(counter_changed)),
             "相鄰 Sample counter 數值倒退次數": int(np.count_nonzero(counters[1:] < counters[:-1])),
+            "唯一 package counter 數": int(len(np.unique(counters))),
+            "同一 counter 連續 Sample 數分布": {
+                str(length): counter_run_lengths.count(length) for length in sorted(set(counter_run_lengths))
+            },
+            "counter 離開後再次出現次數": counter_repeated_after_break,
             "packet index 改變次數": int(len(packet_changes)),
             "packet index wrap-around 次數": int(np.count_nonzero(
                 (packet_current < packet_previous) & ((packet_previous - packet_current) > 32768))),

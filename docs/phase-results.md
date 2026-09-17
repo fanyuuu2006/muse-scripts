@@ -63,6 +63,7 @@ PASS
 
 ## 尚知限制
 
+- 10 分鐘 canonical timeline 首輪顯示 Preset 1 相對 Preset 0 約 −19,652 ppm，Preset 2 約 −2,807 ppm；不能宣稱跨 Preset 長時間同步。詳見 [canonical-timeline-validation.md](canonical-timeline-validation.md)。
 - Timestamp 的真機行為尚未完成統計與語意校正，不能用目前結果宣稱資料完整性已驗證。
 - 目前不儲存 Raw Data；Storage 屬於後續 Phase。
 - 專案中文路徑下，BrainFlow 原生 DLL 載入仍需透過 ASCII 暫存診斷啟動器處理。

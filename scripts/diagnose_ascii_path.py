@@ -1,7 +1,7 @@
 """從 ASCII 暫存路徑比對 BLE 載入行為。
 
 複製已安裝套件但不修改第三方內容；子程序執行原有連線 CLI，
-成功後執行 60 秒擷取。子程序退出後清除暫存副本，僅供診斷。
+成功後執行指定的 acquisition 或 Phase 2 診斷。子程序退出後清除暫存副本，僅供診斷。
 """
 
 import os
@@ -20,8 +20,10 @@ def main():
     parser.add_argument("--acquire-only", action="store_true", help="直接執行真機擷取，不重跑 Phase 1")
     parser.add_argument("--integrity", action="store_true",
                         help="執行 Phase 2 Timestamp/package counter 診斷擷取")
+    parser.add_argument("--timeline", action="store_true",
+                        help="執行 Phase 2 canonical timeline 長時間 drift 診斷")
     parser.add_argument("--duration", type=float, default=60,
-                        help="完整擷取或診斷擷取秒數，預設 60")
+                        help="完整擷取或診斷擷取秒數；timeline 的可用範圍為 600–1800")
     parser.add_argument("--interval", type=float, default=1,
                         help="診斷擷取讀取 Buffer 間隔秒數，預設 1")
     parser.add_argument("--output", default="docs/diagnostics/athena-integrity",
@@ -44,9 +46,11 @@ def main():
         env["PYTHONPATH"] = str(target)
         env["PYTHONUTF8"] = "1"
         print("正在從 ASCII 暫存路徑測試相同版本的 BrainFlow 套件", file=sys.stderr, flush=True)
-        if args.integrity:
+        if args.integrity or args.timeline:
+            script = ("diagnose_athena_integrity.py" if args.integrity
+                      else "diagnose_athena_timeline.py")
             return subprocess.run(
-                [sys.executable, str(project / "scripts/diagnose_athena_integrity.py"),
+                [sys.executable, str(project / "scripts" / script),
                  "--duration", str(args.duration), "--interval", str(args.interval),
                  "--output", str(project / args.output)] + (["--analyze"] if args.analyze else []),
                 env=env, check=False,

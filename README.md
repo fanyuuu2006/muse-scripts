@@ -11,6 +11,7 @@
 - Phase 2：Synthetic 60 秒成功擷取，但 Timestamp 間隔超標仍為 WARNING。
 - 已確認既有 Windows 配對／裝置關聯狀態會造成 Uncached GATT 無法探索；移除配對後可穩定連線。詳細證據見 `docs/athena-connection-root-cause.md`。
 - Phase 2 真機 60 秒擷取已完成，但 Timestamp 驗證仍有重複、間隔異常與 Aux Timestamp 倒退；目前狀態為 PARTIAL，尚未進入 Storage。
+- Phase 2 已確認 Athena Timestamp 為 host-side reception／interpolation 產物；正在以長時間 sample-index timeline 與 host monotonic clock 驗證實際 drift，見 [canonical timeline 驗證](docs/canonical-timeline-validation.md)。
 - 全部結果與統計見 [本輪結果](docs/phase-results.md) 和 [Timestamp 稽核](docs/timestamp-audit.md)。
 
 ## 環境與安裝
@@ -49,6 +50,11 @@ ASCII 暫存路徑工具；這不修改第三方原始碼，也不搬移專案�
 
 # 遇到中文路徑 DLL 問題時：從暫存 ASCII 套件執行相同真機 acquire.py
 .\.venv\Scripts\python.exe scripts/diagnose_ascii_path.py --acquire-only
+
+# Phase 2：10 分鐘 canonical timeline drift 診斷（不是正式 Storage）
+.\.venv\Scripts\python.exe scripts/diagnose_ascii_path.py `
+  --timeline --duration 600 --interval 1 `
+  --output docs/diagnostics/athena-timeline/<session-id>
 ```
 
 `--name` 可指定裝置廣播名稱，`--timeout` 設定搜尋逾時秒數。
