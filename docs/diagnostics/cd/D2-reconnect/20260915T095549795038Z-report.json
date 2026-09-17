@@ -1,0 +1,144 @@
+{
+  "診斷時間": "20260915T095549795038Z",
+  "Python 路徑": "C:\\Users\\Yorn90104\\Desktop\\B11309044\\專題\\.venv\\Scripts\\python.exe",
+  "Python 版本": "3.12.10",
+  "作業系統": "Windows-11-10.0.26200-SP0",
+  "程序識別": 26720,
+  "工作目錄": "C:\\Users\\Yorn90104\\Desktop\\B11309044\\專題",
+  "BrainFlow 路徑": "C:\\Users\\YORN90~1\\AppData\\Local\\Temp\\athena_probe_585c67px\\brainflow",
+  "BrainFlow 版本": "5.22.2",
+  "原生版本": "5.22.2",
+  "NumPy 版本": "2.5.3",
+  "DLL 雜湊": {
+    "BoardController.dll": "a50cf356e27c57ff9d02944a95829de619a5f794e6183f87172d88d5270c63e5",
+    "MuseLib.dll": "ec62c71c444353b13444db3c26e48d61df90742e9b3871d42f4f210795baec98",
+    "simpleble-c.dll": "2382a2ef6b23459a8de4535d6b59dc901ffc4abe534800616988d0eac8085dad"
+  },
+  "原生紀錄": "C:\\Users\\Yorn90104\\Desktop\\B11309044\\專題\\docs\\diagnostics\\cd\\D2-reconnect\\20260915T095549795038Z-native.log",
+  "各輪": [
+    {
+      "輪次": 1,
+      "階段": "PASS",
+      "階段時間秒": {
+        "prepare 完成": 5.051931999994849,
+        "start 完成": 5.75419939999847,
+        "收到資料": 5.759120700000494,
+        "stop 完成": 5.779762099999061,
+        "release 完成": 13.023780700001225
+      },
+      "BrainFlow 參數": {
+        "file": "",
+        "file_anc": "",
+        "file_aux": "",
+        "ip_address": "",
+        "ip_address_anc": "",
+        "ip_address_aux": "",
+        "ip_port": 0,
+        "ip_port_anc": 0,
+        "ip_port_aux": 0,
+        "ip_protocol": 0,
+        "mac_address": "",
+        "master_board": -100,
+        "other_info": "",
+        "serial_number": "",
+        "serial_port": "",
+        "timeout": 15
+      },
+      "開始前已準備": false,
+      "Samples": {
+        "2": 27,
+        "1": 33,
+        "0": 170
+      },
+      "有限 Timestamp Samples": {
+        "2": 27,
+        "1": 33,
+        "0": 170
+      },
+      "wrapper 已釋放": true
+    },
+    {
+      "輪次": 2,
+      "階段": "PASS",
+      "階段時間秒": {
+        "prepare 完成": 17.095124499996018,
+        "start 完成": 17.7943637999997,
+        "收到資料": 17.795526800000516,
+        "stop 完成": 17.799001399995177,
+        "release 完成": 25.056956100001116
+      },
+      "BrainFlow 參數": {
+        "file": "",
+        "file_anc": "",
+        "file_aux": "",
+        "ip_address": "",
+        "ip_address_anc": "",
+        "ip_address_aux": "",
+        "ip_port": 0,
+        "ip_port_anc": 0,
+        "ip_port_aux": 0,
+        "ip_protocol": 0,
+        "mac_address": "",
+        "master_board": -100,
+        "other_info": "",
+        "serial_number": "",
+        "serial_port": "",
+        "timeout": 15
+      },
+      "開始前已準備": false,
+      "Samples": {
+        "2": 27,
+        "1": 33,
+        "0": 170
+      },
+      "有限 Timestamp Samples": {
+        "2": 27,
+        "1": 33,
+        "0": 170
+      },
+      "wrapper 已釋放": true
+    },
+    {
+      "輪次": 3,
+      "階段": "PASS",
+      "階段時間秒": {
+        "prepare 完成": 28.41091890000098,
+        "start 完成": 29.110397899996315,
+        "收到資料": 29.111317199996847,
+        "stop 完成": 29.116344999994908,
+        "release 完成": 36.36421939999855
+      },
+      "BrainFlow 參數": {
+        "file": "",
+        "file_anc": "",
+        "file_aux": "",
+        "ip_address": "",
+        "ip_address_anc": "",
+        "ip_address_aux": "",
+        "ip_port": 0,
+        "ip_port_anc": 0,
+        "ip_port_aux": 0,
+        "ip_protocol": 0,
+        "mac_address": "",
+        "master_board": -100,
+        "other_info": "",
+        "serial_number": "",
+        "serial_port": "",
+        "timeout": 15
+      },
+      "開始前已準備": false,
+      "Samples": {
+        "2": 27,
+        "1": 30,
+        "0": 168
+      },
+      "有限 Timestamp Samples": {
+        "2": 27,
+        "1": 30,
+        "0": 168
+      },
+      "wrapper 已釋放": true
+    }
+  ],
+  "狀態": "PASS"
+}

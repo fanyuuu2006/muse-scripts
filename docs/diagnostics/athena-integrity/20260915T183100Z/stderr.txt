@@ -1,0 +1,35 @@
+正在從 ASCII 暫存路徑測試相同版本的 BrainFlow 套件
+[資訊] 正在準備 BrainFlow Board，Board ID：67
+[2026-09-15 18:28:36.706] [board_logger] [info] incoming json: {
+    "file": "",
+    "file_anc": "",
+    "file_aux": "",
+    "ip_address": "",
+    "ip_address_anc": "",
+    "ip_address_aux": "",
+    "ip_port": 0,
+    "ip_port_anc": 0,
+    "ip_port_aux": 0,
+    "ip_protocol": 0,
+    "mac_address": "",
+    "master_board": -100,
+    "other_info": "",
+    "serial_number": "",
+    "serial_port": "",
+    "timeout": 15
+}
+[2026-09-15 18:28:36.707] [board_logger] [info] Use MuseAthena preset p1041 and low_latency true
+[2026-09-15 18:28:36.707] [board_logger] [info] Use timeout for discovery: 15
+[2026-09-15 18:28:36.877] [board_logger] [info] found 1 BLE adapter(s)
+[2026-09-15 18:28:37.463] [board_logger] [info] Found MuseAthena device
+[2026-09-15 18:28:37.470] [board_logger] [info] Connect to MuseAthena Device attempt 1/3
+[2026-09-15 18:28:39.048] [board_logger] [info] Connected to MuseAthena Device
+[2026-09-15 18:28:40.064] [board_logger] [info] found control characteristic
+[2026-09-15 18:28:40.123] [board_logger] [info] Skip MuseAthena data characteristic 273e0014-4c4d-454d-96be-f03bac821358 because it does not support notifications
+[資訊] BrainFlow Session 已成功建立
+[資訊] 正在啟動資料串流…
+[資訊] 資料串流已啟動（每個 Preset 的 Buffer 容量：7680 Samples）
+[資訊] 正在擷取診斷 Raw Board Data；不會修改或永久保存正式 Session
+[資訊] 正在停止資料串流…
+[資訊] 資料串流已停止
+[資訊] BrainFlow Session 已安全釋放

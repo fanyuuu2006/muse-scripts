@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "muse-sleep"
+version = "0.1.0"
+description = "Muse S Athena 原始資料擷取原型（Phase 0–2）"
+requires-python = ">=3.11"
+dependencies = ["brainflow>=5.22,<6", "numpy>=1.26,<3"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
