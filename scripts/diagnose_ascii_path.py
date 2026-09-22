@@ -22,8 +22,8 @@ def main():
                         help="執行 Phase 2 Timestamp/package counter 診斷擷取")
     parser.add_argument("--timeline", action="store_true",
                         help="執行 Phase 2 canonical timeline 長時間 drift 診斷")
-    parser.add_argument("--duration", type=float, default=60,
-                        help="完整擷取或診斷擷取秒數；timeline 的可用範圍為 600–1800")
+    parser.add_argument("--duration", type=float, default=None,
+                        help="完整擷取或診斷擷取秒數；Recorder 省略時持續錄製直到 Ctrl+C")
     parser.add_argument("--interval", type=float, default=1,
                         help="診斷擷取讀取 Buffer 間隔秒數，預設 1")
     parser.add_argument("--output", default="docs/diagnostics/athena-integrity",
@@ -31,6 +31,21 @@ def main():
     parser.add_argument("--analyze", action="store_true",
                         help="只離線分析既有完整診斷資料，不連線 Athena")
     parser.add_argument("--json", action="store_true", help="真機摘要使用英文欄位 JSON，供程式核對")
+    parser.add_argument("--viewer", action="store_true",
+                        help="從 ASCII 暫存 BrainFlow 路徑執行 Athena Raw Data Viewer")
+    parser.add_argument("--eeg-quality", action="store_true",
+                        help="從 ASCII 暫存 BrainFlow 路徑執行 90 秒 EEG 品質診斷")
+    parser.add_argument("--recorder", action="store_true",
+                        help="從 ASCII 暫存 BrainFlow 路徑執行 Canonical Session Recorder")
+    parser.add_argument("--drain-interval", type=float, default=1,
+                        help="Recorder 排空 Buffer 間隔秒數，預設 1")
+    parser.add_argument("--progress-interval", type=float, default=30,
+                        help="Recorder 顯示進度間隔秒數，預設 30")
+    parser.add_argument("--live", action="store_true", help="Recorder 同時啟用 matplotlib Live Monitor")
+    parser.add_argument("--live-window", type=float, default=10,
+                        help="Live Monitor 每個 Preset 保留的最近秒數，預設 10")
+    parser.add_argument("--debug", action="store_true", help="轉送 Recorder 的完整 application 與 BrainFlow 除錯日誌")
+    parser.add_argument("--user-facing", action="store_true", help="轉送簡化的使用者摘要；供 live_athena.py 使用")
     args = parser.parse_args()
     temp_root = Path(tempfile.gettempdir()).resolve()
     if not str(temp_root).isascii():
@@ -45,16 +60,45 @@ def main():
         env = os.environ.copy()
         env["PYTHONPATH"] = str(target)
         env["PYTHONUTF8"] = "1"
-        print("正在從 ASCII 暫存路徑測試相同版本的 BrainFlow 套件", file=sys.stderr, flush=True)
+        if not args.user_facing:
+            print("正在從 ASCII 暫存路徑測試相同版本的 BrainFlow 套件", file=sys.stderr, flush=True)
         if args.integrity or args.timeline:
             script = ("diagnose_athena_integrity.py" if args.integrity
                       else "diagnose_athena_timeline.py")
             return subprocess.run(
                 [sys.executable, str(project / "scripts" / script),
-                 "--duration", str(args.duration), "--interval", str(args.interval),
+                  "--duration", str(args.duration if args.duration is not None else 60), "--interval", str(args.interval),
                  "--output", str(project / args.output)] + (["--analyze"] if args.analyze else []),
                 env=env, check=False,
             ).returncode
+        if args.viewer:
+            return subprocess.run(
+                [sys.executable, str(project / "scripts/inspect_athena_data.py"),
+                 "--duration", str(args.duration if args.duration is not None else 60), "--interval", str(args.interval),
+                 "--output", str(project / args.output)],
+                env=env, check=False,
+            ).returncode
+        if args.eeg_quality:
+            return subprocess.run(
+                [sys.executable, str(project / "scripts/diagnose_eeg_quality.py"),
+                 "--interval", str(args.interval), "--output", str(project / args.output)]
+                + (["--analyze"] if args.analyze else []),
+                env=env, check=False,
+            ).returncode
+        if args.recorder:
+            command = [sys.executable, str(project / "scripts/record_athena.py"),
+                       "--drain-interval", str(args.drain_interval),
+                       "--progress-interval", str(args.progress_interval),
+                       "--output", str(project / args.output)]
+            if args.duration is not None:
+                command.extend(["--duration", str(args.duration)])
+            if args.live:
+                command.extend(["--live", "--live-window", str(args.live_window)])
+            if args.debug:
+                command.append("--debug")
+            if args.user_facing:
+                command.append("--user-facing")
+            return subprocess.run(command, env=env, check=False).returncode
         if not args.acquire_only:
             result = subprocess.run(
                 [sys.executable, str(project / "scripts/test_connection.py"), "--timeout", "10"],
@@ -63,7 +107,7 @@ def main():
             if result.returncode:
                 return result.returncode
         return subprocess.run(
-            [sys.executable, str(project / "scripts/acquire.py"), "--duration", str(args.duration)]
+            [sys.executable, str(project / "scripts/acquire.py"), "--duration", str(args.duration if args.duration is not None else 60)]
             + (["--json"] if args.json else []),
             env=env, check=False,
         ).returncode
