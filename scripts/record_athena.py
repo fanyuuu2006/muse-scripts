@@ -124,6 +124,12 @@ def main() -> int:
             except KeyboardInterrupt:
                 logging.info("收到 Ctrl+C，正在請 Recorder 安全停止…")
                 stop_event.set()
+            if monitor._closed:
+                if args.discard:
+                    logging.info("Live Monitor 已關閉；正在停止 Live-only Session…")
+                    stop_event.set()
+                else:
+                    logging.info("Live Monitor 已關閉；Raw Recording 仍在進行。按 Ctrl+C 可停止並保存錄製。")
             thread.join()
             if "error" in outcome:
                 raise outcome["error"]
