@@ -12,6 +12,7 @@ from unittest.mock import patch
 import numpy as np
 
 from muse_sleep.storage import CanonicalSessionWriter
+from muse_sleep.recorder import DiscardingChunkWriter
 from scripts import live_athena
 
 
@@ -36,20 +37,31 @@ def write_finalized_session(root: Path) -> None:
 
 
 class LiveAthenaCliTests(unittest.TestCase):
+    def test_live_only_sink_creates_no_storage_files_and_retains_no_history(self):
+        """Live-only sink 接收 Raw matrix 後不建立 Session、chunk 或歷史 buffer。"""
+        writer = DiscardingChunkWriter()
+        writer.begin({"descriptors": DESCRIPTORS})
+        raw = np.arange(33, dtype=np.float64).reshape(11, 3)
+        writer.write_chunk(0, raw, {"sample_count": 3})
+        writer.finalize({"stop_reason": "user_interrupt"})
+        self.assertFalse(hasattr(writer, "chunks"))
+        self.assertFalse(getattr(writer, "persistent", True))
+
     def test_default_command_enables_live_and_uses_existing_ascii_workaround(self):
         args = SimpleNamespace(duration=None, drain_interval=1, progress_interval=30,
-                               live_window=10, debug=False)
+                               live_window=10, debug=False, record=False)
         command = live_athena.recorder_command(args, Path("data/sessions/example"), Path("project"))
         self.assertIn("diagnose_ascii_path.py", command[1])
         self.assertIn("--recorder", command)
         self.assertIn("--live", command)
         self.assertIn("--user-facing", command)
+        self.assertIn("--discard", command)
         self.assertNotIn("--duration", command)
         self.assertNotIn("--debug", command)
 
     def test_duration_and_debug_are_forwarded_without_changing_defaults(self):
         args = SimpleNamespace(duration=30, drain_interval=2, progress_interval=15,
-                               live_window=8, debug=True)
+                               live_window=8, debug=True, record=True)
         command = live_athena.recorder_command(args, Path("data/sessions/example"), Path("project"))
         self.assertEqual(command[command.index("--duration") + 1], "30")
         self.assertEqual(command[command.index("--drain-interval") + 1], "2")
@@ -61,7 +73,7 @@ class LiveAthenaCliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / "session"
             write_finalized_session(output)
-            with patch("sys.argv", ["live_athena.py", "--duration", "30", "--output", str(output)]), \
+            with patch("sys.argv", ["live_athena.py", "--record", "--duration", "30", "--output", str(output)]), \
                  patch("scripts.live_athena.subprocess.run", return_value=SimpleNamespace(returncode=0)), \
                  patch("builtins.print") as printed:
                 self.assertEqual(live_athena.main(), 0)

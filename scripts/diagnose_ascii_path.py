@@ -15,6 +15,19 @@ import brainflow
 from muse_sleep.cli import ChineseArgumentParser
 
 
+def _wait_for_child(command: list[str], env: dict[str, str]) -> int:
+    """Windows Ctrl+C 時等待 child 自己完成 cleanup，避免父程序 traceback 或留下 orphan。"""
+    process = subprocess.Popen(command, env=env)
+    interrupted = False
+    while True:
+        try:
+            return process.wait()
+        except KeyboardInterrupt:
+            if not interrupted:
+                print("收到 Ctrl+C；正在等待 Recorder 完成安全停止…", flush=True)
+                interrupted = True
+
+
 def main():
     parser = ChineseArgumentParser(description=__doc__)
     parser.add_argument("--acquire-only", action="store_true", help="直接執行真機擷取，不重跑 Phase 1")
@@ -46,6 +59,7 @@ def main():
                         help="Live Monitor 每個 Preset 保留的最近秒數，預設 10")
     parser.add_argument("--debug", action="store_true", help="轉送 Recorder 的完整 application 與 BrainFlow 除錯日誌")
     parser.add_argument("--user-facing", action="store_true", help="轉送簡化的使用者摘要；供 live_athena.py 使用")
+    parser.add_argument("--discard", action="store_true", help="轉送 Live-only 模式；不建立 Canonical Session")
     args = parser.parse_args()
     temp_root = Path(tempfile.gettempdir()).resolve()
     if not str(temp_root).isascii():
@@ -98,7 +112,9 @@ def main():
                 command.append("--debug")
             if args.user_facing:
                 command.append("--user-facing")
-            return subprocess.run(command, env=env, check=False).returncode
+            if args.discard:
+                command.append("--discard")
+            return _wait_for_child(command, env)
         if not args.acquire_only:
             result = subprocess.run(
                 [sys.executable, str(project / "scripts/test_connection.py"), "--timeout", "10"],

@@ -17,15 +17,23 @@
 .\.venv\Scripts\python.exe scripts/live_athena.py
 ```
 
-這會開啟 Live Monitor，顯示最近 10 秒 Raw EEG、Motion 與 Optical 接收狀態，同時將三個 Preset 的完整 Raw rows 寫入新的 Canonical Raw Session。錄製會持續到 Ctrl+C。
+這會開啟 Live Monitor，顯示最近 10 秒 Raw EEG、Motion 與 Optical 接收狀態。這是 Live-only 模式，不建立 Raw Data Session，關閉視窗或 Ctrl+C 都會停止 acquisition 並釋放 Athena。
 
 ### 3. 錄製 30 秒 Demo
 
 ```powershell
-.\.venv\Scripts\python.exe scripts/live_athena.py --duration 30
+.\.venv\Scripts\python.exe scripts/live_athena.py --record --duration 30
 ```
 
 30 秒後會完成最後 Buffer drain、finalize Session、釋放 Athena，並自動顯示 `Storage Integrity：PASS` 或實際錯誤。
+
+### 想邊看邊錄
+
+```powershell
+.\.venv\Scripts\python.exe scripts/live_athena.py --record
+```
+
+只有 `--record` 會建立 Canonical Raw Session。只想錄資料、不開 Live Monitor 時，使用 `record_athena.py`。
 
 ### 4. 查看已錄製資料
 
@@ -50,6 +58,7 @@
 | 參數 | 預設值 | 白話用途 | 一般使用者是否需要修改 |
 |---|---:|---|---|
 | `--duration` | 持續至 Ctrl+C | 指定錄製秒數，例如 `30` | Demo 時可用 |
+| `--record` | 關閉 | 同時建立 Canonical Raw Session | 想保存資料時使用 |
 | `--live-window` | 10 秒 | Live Monitor 顯示最近多久的資料 | 通常不需要 |
 | `--drain-interval` | 1 秒 | Recorder 從 BrainFlow Buffer 取資料的週期 | 不需要；進階調校才用 |
 | `--progress-interval` | 30 秒 | console 顯示錄製進度的週期 | 通常不需要 |
@@ -62,7 +71,7 @@
 
 | 腳本 | 使用時機 |
 |---|---|
-| `live_athena.py` | 平常使用、即時查看與錄製 Athena。 |
+| `live_athena.py` | 平常即時查看；加 `--record` 才同時保存 Athena Raw Data。 |
 | `validate_session.py` | 檢查 Canonical Raw Session 的檔案、chunk、checksum 與 metadata。 |
 | `inspect_mne_session.py` | 查看 Canonical Session 轉成 MNE EEG 後的通道、取樣率與單位。 |
 | `diagnose_eeg_quality.py` | 受控 EEG 品質實驗；不是日常錄製入口。 |

@@ -43,6 +43,21 @@ class ChunkWriter(Protocol):
         """寫入結束 metadata，讓 session 可獨立檢視。"""
 
 
+class DiscardingChunkWriter:
+    """Live-only 的 bounded sink；立即丟棄已發布的 Raw chunk，不建立任何 Session 檔案。"""
+
+    persistent = False
+
+    def begin(self, metadata: dict[str, object]) -> None:
+        return None
+
+    def write_chunk(self, preset: int, data: np.ndarray, metadata: dict[str, object]) -> None:
+        return None
+
+    def finalize(self, metadata: dict[str, object]) -> None:
+        return None
+
+
 class LiveDataConsumer(Protocol):
     """可選的 display consumer；不得阻塞或改寫 Canonical Storage 的 Raw chunk。"""
 
@@ -113,6 +128,7 @@ class Recorder:
         self.descriptor_provider = descriptor_provider
         self.monotonic = monotonic
         self.sleeper = sleeper
+        self.storage_enabled = bool(getattr(writer, "persistent", True))
 
     def _drain(self, device: DeviceSession, statistics: dict[int, _PresetStatistics],
                start_monotonic: float, *, final: bool) -> dict[int, int]:
@@ -201,6 +217,7 @@ class Recorder:
                     "descriptors": {str(key): value for key, value in descriptors.items()},
                     "timeline_limit": "保留 BrainFlow Raw Timestamp、package counter、Sample order 與 host monotonic chunk metadata；未宣稱跨 Preset sample-level 同步或 device-accurate absolute time。",
                     "storage_limit": "使用 Phase 5 Canonical Raw Session；不處理訊號，亦不修正 Timestamp。",
+                    "storage_enabled": self.storage_enabled,
                 }
                 self.writer.begin(session_metadata)
                 if self.live_consumer is not None:

@@ -11,7 +11,7 @@ import time
 from brainflow.board_shim import BoardIds, BoardShim
 
 from muse_sleep.cli import ChineseArgumentParser, configure_logging
-from muse_sleep.recorder import Recorder
+from muse_sleep.recorder import DiscardingChunkWriter, Recorder
 from muse_sleep.storage import CanonicalSessionWriter
 from muse_sleep.live_monitor import MatplotlibLiveMonitor
 
@@ -67,6 +67,7 @@ def main() -> int:
     parser.add_argument("--timeout", type=int, default=15, help="BLE 搜尋逾時秒數，預設 15")
     parser.add_argument("--synthetic", action="store_true", help="使用 Synthetic Board 驗證 Recorder，不連線 BLE")
     parser.add_argument("--live", action="store_true", help="同一個 Recorder Session 顯示 bounded Live Monitor")
+    parser.add_argument("--discard", action="store_true", help="不建立 Canonical Session；只供 live_athena.py 的 Live-only 模式使用")
     parser.add_argument("--live-window", type=float, default=10,
                         help="Live Monitor 每個 Preset 保留的最近秒數，預設 10，範圍 1–60")
     parser.add_argument("--debug", action="store_true", help="顯示 application 除錯訊息")
@@ -94,7 +95,8 @@ def main() -> int:
     started_monotonic = time.monotonic()
 
     def record():
-        return Recorder(writer=CanonicalSessionWriter(output), board_id=board_id,
+        writer = DiscardingChunkWriter() if args.discard else CanonicalSessionWriter(output)
+        return Recorder(writer=writer, board_id=board_id,
                         name=args.name, timeout=args.timeout, live_consumer=monitor).run(
                             duration=args.duration, drain_interval=args.drain_interval,
                             progress_interval=args.progress_interval,
@@ -129,7 +131,10 @@ def main() -> int:
     except Exception:
         logging.exception("Recorder 失敗；原始 Exception 已保留，Session cleanup 已盡力執行")
         return 1
-    print(_user_summary(result, output) if args.user_facing else _summary(result, output))
+    if args.discard:
+        print("Live Session 已停止；未建立 Raw Data Session。")
+    else:
+        print(_user_summary(result, output) if args.user_facing else _summary(result, output))
     return 130 if result["stop_reason"] == "user_interrupt" else 0
 
 

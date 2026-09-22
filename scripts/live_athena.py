@@ -33,6 +33,8 @@ def recorder_command(args: object, output: Path, project: Path) -> list[str]:
         command.extend(["--duration", str(args.duration)])
     if args.debug:
         command.append("--debug")
+    if not args.record:
+        command.append("--discard")
     return command
 
 
@@ -57,6 +59,7 @@ def main() -> int:
     parser = ChineseArgumentParser(description=__doc__)
     parser.add_argument("--duration", type=float, default=None,
                         help="錄製秒數；省略則持續錄製直到 Ctrl+C")
+    parser.add_argument("--record", action="store_true", help="同時保存 Canonical Raw Session；預設只即時查看")
     parser.add_argument("--output", type=Path, default=None,
                         help="Session 輸出資料夾；預設自動建立 data/sessions/<session-id>")
     parser.add_argument("--drain-interval", type=float, default=1,
@@ -73,7 +76,10 @@ def main() -> int:
 
     print("Muse S Athena Live Monitor\n" + "=" * 26)
     print("正在搜尋 Muse S Athena…")
-    print(f"Session：{output}")
+    if args.record:
+        print(f"Session：{output}")
+    else:
+        print("模式：Live only，不會建立 Raw Data Session。")
     print("按 Ctrl+C 可安全停止並保存資料。", flush=True)
     try:
         completed = subprocess.run(recorder_command(args, output, project), check=False)
@@ -83,6 +89,9 @@ def main() -> int:
         return 130
     if completed.returncode not in (0, 130):
         print("✗ 錄製失敗；上方已保留原始錯誤資訊。")
+        return completed.returncode
+    if not args.record:
+        print("✓ Live Monitor 已停止\n✓ Athena 已安全釋放\n未建立 Raw Data Session。")
         return completed.returncode
     if not (output / "session.json").exists():
         print("✗ 找不到 Session metadata，無法確認錄製結果。")

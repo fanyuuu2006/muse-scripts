@@ -85,7 +85,7 @@ class LiveMonitorCore:
             }
             self.totals = {int(preset): 0 for preset in self.descriptors}
             self.last_update_monotonic = {}
-            self.storage_status = "正在錄製"
+            self.storage_status = "正在錄製" if metadata.get("storage_enabled", True) else "未保存（Live only）"
 
     def publish(self, preset: int, data: np.ndarray, chunk_metadata: dict[str, object]) -> None:
         """非阻塞發布 display copy；queue 滿時只丟棄最舊的顯示資料。"""
@@ -251,6 +251,9 @@ class MatplotlibLiveMonitor(LiveMonitorCore):
                 self._draw(axes, 0.0 if started_monotonic is None else time.monotonic() - started_monotonic)
                 figure.canvas.draw_idle()
                 plt.pause(0.05)
+        except KeyboardInterrupt:
+            # Ctrl+C 是使用者要求整個 acquisition shutdown，不能誤當成 GUI failure 後讓 Recorder 繼續。
+            raise
         except BaseException as error:
             self.disable(f"matplotlib rendering failure：{error}")
         if self._closed:
