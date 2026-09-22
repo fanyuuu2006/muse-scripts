@@ -74,7 +74,7 @@ class LiveAthenaCliTests(unittest.TestCase):
             output = Path(temporary) / "session"
             write_finalized_session(output)
             with patch("sys.argv", ["live_athena.py", "--record", "--duration", "30", "--output", str(output)]), \
-                 patch("scripts.live_athena.subprocess.run", return_value=SimpleNamespace(returncode=0)), \
+                 patch("scripts.live_athena.subprocess.Popen", return_value=SimpleNamespace(wait=lambda: 0)), \
                  patch("builtins.print") as printed:
                 self.assertEqual(live_athena.main(), 0)
             rendered = "\n".join(" ".join(str(item) for item in call.args) for call in printed.call_args_list)
@@ -85,12 +85,22 @@ class LiveAthenaCliTests(unittest.TestCase):
     def test_interrupt_returns_130_without_hiding_it(self):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / "session"
+            outcomes = iter([KeyboardInterrupt(), 130])
+
+            def wait():
+                outcome = next(outcomes)
+                if isinstance(outcome, BaseException):
+                    raise outcome
+                return outcome
+
             with patch("sys.argv", ["live_athena.py", "--output", str(output)]), \
-                 patch("scripts.live_athena.subprocess.run", side_effect=KeyboardInterrupt), \
+                 patch("scripts.live_athena.subprocess.Popen", return_value=SimpleNamespace(wait=wait)), \
                  patch("builtins.print") as printed:
                 self.assertEqual(live_athena.main(), 130)
             rendered = "\n".join(" ".join(str(item) for item in call.args) for call in printed.call_args_list)
-            self.assertIn("正在停止錄製", rendered)
+            self.assertIn("收到 Ctrl+C；正在等待 Live Session 安全停止", rendered)
+            self.assertIn("未建立 Raw Data Session", rendered)
+            self.assertNotIn("正在停止錄製", rendered)
 
 
 if __name__ == "__main__":

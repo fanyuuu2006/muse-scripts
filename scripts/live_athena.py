@@ -80,13 +80,18 @@ def main() -> int:
         print(f"Session：{output}")
     else:
         print("模式：Live only，不會建立 Raw Data Session。")
-    print("按 Ctrl+C 可安全停止並保存資料。", flush=True)
-    try:
-        completed = subprocess.run(recorder_command(args, output, project), check=False)
-    except KeyboardInterrupt:
-        # 子程序同時會收到 console interrupt，並交由既有 Recorder 執行 final drain 與 cleanup。
-        print("\n正在停止錄製…", flush=True)
-        return 130
+    print("按 Ctrl+C 可安全停止並保存資料。" if args.record else "按 Ctrl+C 或關閉視窗可安全停止。", flush=True)
+    process = subprocess.Popen(recorder_command(args, output, project))
+    interrupted = False
+    while True:
+        try:
+            returncode = process.wait()
+            break
+        except KeyboardInterrupt:
+            if not interrupted:
+                print("\n收到 Ctrl+C；正在等待 Live Session 安全停止…", flush=True)
+                interrupted = True
+    completed = type("Completed", (), {"returncode": returncode})()
     if completed.returncode not in (0, 130):
         print("✗ 錄製失敗；上方已保留原始錯誤資訊。")
         return completed.returncode

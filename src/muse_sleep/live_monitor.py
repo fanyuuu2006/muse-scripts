@@ -228,13 +228,14 @@ class MatplotlibLiveMonitor(LiveMonitorCore):
         # 不強制 monospace，才能沿用 configure_chinese_plot_font 的繁體中文字型 fallback。
         axes[5].text(0.01, 0.95, "\n".join(lines), va="top")
 
-    def run_foreground(self, recording_done: threading.Event, started_monotonic: float | None = None) -> None:
+    def run_foreground(self, recording_done: threading.Event, started_monotonic: float | None = None,
+                       stop_requested: threading.Event | None = None) -> None:
         """在 CLI 主執行緒刷新 GUI；關閉視窗只停用 viewer，不要求 Recorder 停止。"""
         try:
             import matplotlib.pyplot as plt
             configure_chinese_plot_font(__import__("matplotlib"))
             figure = None
-            while not recording_done.is_set() and not self._closed:
+            while not recording_done.is_set() and not self._closed and not (stop_requested and stop_requested.is_set()):
                 if self.descriptors and figure is None:
                     plt, figure, axes = self._build_figure()
                     plt.show(block=False)
@@ -251,9 +252,6 @@ class MatplotlibLiveMonitor(LiveMonitorCore):
                 self._draw(axes, 0.0 if started_monotonic is None else time.monotonic() - started_monotonic)
                 figure.canvas.draw_idle()
                 plt.pause(0.05)
-        except KeyboardInterrupt:
-            # Ctrl+C 是使用者要求整個 acquisition shutdown，不能誤當成 GUI failure 後讓 Recorder 繼續。
-            raise
         except BaseException as error:
             self.disable(f"matplotlib rendering failure：{error}")
         if self._closed:

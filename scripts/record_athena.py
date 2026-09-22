@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import logging
 from pathlib import Path
+import signal
 import threading
 import time
 
@@ -93,6 +94,15 @@ def main() -> int:
     monitor = MatplotlibLiveMonitor(window_seconds=args.live_window) if args.live else None
     stop_event = threading.Event()
     started_monotonic = time.monotonic()
+    previous_sigint = signal.getsignal(signal.SIGINT)
+
+    def request_stop(signum, frame):
+        """SIGINT handler 只發布 shutdown request；不可在 signal handler 操作 GUI 或 BrainFlow。"""
+        if not stop_event.is_set():
+            logging.info("收到 Ctrl+C，正在要求安全停止…")
+        stop_event.set()
+
+    signal.signal(signal.SIGINT, request_stop)
 
     def record():
         writer = DiscardingChunkWriter() if args.discard else CanonicalSessionWriter(output)
@@ -119,11 +129,7 @@ def main() -> int:
 
             thread = threading.Thread(target=worker, name="muse-recorder", daemon=False)
             thread.start()
-            try:
-                monitor.run_foreground(completed, started_monotonic)
-            except KeyboardInterrupt:
-                logging.info("收到 Ctrl+C，正在請 Recorder 安全停止…")
-                stop_event.set()
+            monitor.run_foreground(completed, started_monotonic, stop_event)
             if monitor._closed:
                 if args.discard:
                     logging.info("Live Monitor 已關閉；正在停止 Live-only Session…")
@@ -137,6 +143,8 @@ def main() -> int:
     except Exception:
         logging.exception("Recorder 失敗；原始 Exception 已保留，Session cleanup 已盡力執行")
         return 1
+    finally:
+        signal.signal(signal.SIGINT, previous_sigint)
     if args.discard:
         print("Live Session 已停止；未建立 Raw Data Session。")
     else:
