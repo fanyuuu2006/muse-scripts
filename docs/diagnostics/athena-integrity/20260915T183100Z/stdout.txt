@@ -1,1 +1,0 @@
-診斷擷取完成：呼叫端測量時間 60.000 秒；Raw Board Data：C:\Users\Yorn90104\Desktop\B11309044\專題\docs\diagnostics\athena-integrity\20260915T183100Z\raw-board-data.npz；分析報告：C:\Users\Yorn90104\Desktop\B11309044\專題\docs\diagnostics\athena-integrity\20260915T183100Z\report.json

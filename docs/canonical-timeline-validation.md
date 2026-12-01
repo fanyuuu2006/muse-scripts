@@ -88,4 +88,4 @@ Preset 1 有 10,646 個唯一 package counter，其中 10,643 個連續產生 3 
 
 因此本輪不進行 30 分鐘確認，也不提出 PASS criteria。下一個最小必要診斷是以不改動資料解析的方式保存 BLE notification 層級封包時間、packet index、tag、block index 與 payload 長度，才能區分裝置實際 rate、傳輸重複與 BrainFlow payload 展開。
 
-首輪產物位於 `docs/diagnostics/athena-timeline/20260917T000001Z/`。
+首輪產物保留於原本機工作區的 `docs/diagnostics/athena-timeline/20260917T000001Z/`。

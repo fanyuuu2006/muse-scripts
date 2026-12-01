@@ -103,7 +103,6 @@ class CanonicalSessionWriter:
         if raw.ndim != 2 or raw.shape[0] != int(descriptor["num_rows"]):
             raise ValueError("Raw Chunk 維度與 session runtime descriptor 不符")
         index = self._chunk_indices.get(preset, 0)
-        self._chunk_indices[preset] = index + 1
         directory = self.root / "chunks" / f"preset_{preset}"
         directory.mkdir(parents=True, exist_ok=True)
         stem = directory / f"chunk_{index:06d}"
@@ -121,6 +120,17 @@ class CanonicalSessionWriter:
             "sha256": _sha256(data_path),
         }
         _atomic_json(stem.with_suffix(".json"), sidecar)
+        self._chunk_indices[preset] = index + 1
+
+    def append_event(self, event: dict[str, object]) -> None:
+        """Durably append one event. A crash may leave a partial final line."""
+        if self._initial_metadata is None:
+            raise RuntimeError("Writer 尚未 begin，無法記錄事件")
+        line = json.dumps(event, ensure_ascii=False, allow_nan=False, default=_json_default)
+        with (self.root / "events.jsonl").open("a", encoding="utf-8", newline="\n") as output:
+            output.write(line + "\n")
+            output.flush()
+            os.fsync(output.fileno())
 
     def finalize(self, metadata: dict[str, object]) -> None:
         """以 atomic manifest 標記 session finalized，保留 begin 時所有 provenance。"""
@@ -195,12 +205,27 @@ class RawSession:
             expected_start += count
         return records
 
-    def iterate_chunks(self, preset: int) -> Iterator[np.ndarray]:
-        """按 sidecar 的明確 chunk_index 順序產生 Raw matrices，不累積整晚資料。"""
+    def segment_indices(self, preset: int) -> list[int]:
+        """Return the segment indices present in a preset, with 0 for legacy chunks."""
+        return sorted({int(meta.get("segment_index", 0)) for meta, _ in self._records(preset)})
+
+    def iterate_chunks(self, preset: int, *, segment: int | None = None,
+                       allow_discontinuous: bool = False) -> Iterator[np.ndarray]:
+        """Read one segment, or explicitly opt into reading across discontinuities."""
         descriptor = self.metadata["descriptors"].get(str(preset))
         if not isinstance(descriptor, dict):
             raise SessionFormatError(f"session 不包含 Preset {preset} descriptor")
-        for sidecar, sidecar_path in self._records(preset):
+        records = self._records(preset)
+        segments = {int(meta.get("segment_index", 0)) for meta, _ in records}
+        if segment is not None and segment not in segments:
+            raise SessionFormatError(f"Preset {preset} 沒有錄製區段 {segment}")
+        if segment is None and len(segments) > 1 and not allow_discontinuous:
+            raise SessionFormatError(
+                f"Preset {preset} 有多個錄製區段 {sorted(segments)}，請指定 segment 以保留時間缺口"
+            )
+        for sidecar, sidecar_path in records:
+            if segment is not None and int(sidecar.get("segment_index", 0)) != segment:
+                continue
             data_file = sidecar.get("data_file")
             if not isinstance(data_file, str) or Path(data_file).name != data_file:
                 raise SessionFormatError(f"chunk data_file 無效：{sidecar_path.name}")
@@ -220,9 +245,9 @@ class RawSession:
                 raise SessionFormatError(f"chunk NPY dtype 與 metadata 不符：{path.name}")
             yield data
 
-    def load_preset(self, preset: int) -> np.ndarray:
+    def load_preset(self, preset: int, *, segment: int | None = None) -> np.ndarray:
         """載入單一 Preset 的完整 matrix；只適用記憶體可容納的資料量。"""
-        chunks = list(self.iterate_chunks(preset))
+        chunks = list(self.iterate_chunks(preset, segment=segment))
         descriptor = self.metadata["descriptors"].get(str(preset))
         if descriptor is None:
             raise SessionFormatError(f"session 不包含 Preset {preset} descriptor")
@@ -240,12 +265,12 @@ def _add_warning(result: dict[str, object], message: str) -> None:
 
 
 def _validate_preset(root: Path, preset: str, descriptor: dict[str, object], finalized: bool,
-                     result: dict[str, object]) -> dict[str, object]:
+                     result: dict[str, object], *, allow_empty: bool = False) -> dict[str, object]:
     """驗證單一 Preset 的 storage sequence；此處的 gap 僅指 chunk/sample sequence。"""
     directory = root / "chunks" / f"preset_{preset}"
     report = {"chunk_count": 0, "actual_sample_count": 0, "recoverable_until_sample_exclusive": 0}
     if not directory.is_dir():
-        if finalized:
+        if finalized and not allow_empty:
             _add_error(result, f"Preset {preset} 缺少 chunk 資料夾")
         return report
     temporary = list(directory.glob("*.tmp"))
@@ -260,7 +285,7 @@ def _validate_preset(root: Path, preset: str, descriptor: dict[str, object], fin
         except SessionFormatError as error:
             _add_error(result, str(error))
     if not records:
-        if finalized:
+        if finalized and not allow_empty:
             _add_error(result, f"Preset {preset} 沒有任何正式 chunk")
         return report
     try:
@@ -301,13 +326,16 @@ def _validate_preset(root: Path, preset: str, descriptor: dict[str, object], fin
             continue
         if data.ndim != 2 or data.shape[0] != int(descriptor["num_rows"]):
             _add_error(result, f"Preset {preset} row count 與 descriptor 不符：{path.name}")
-        if data.shape[1] != count:
+        if data.ndim == 2 and data.shape[1] != count:
             _add_error(result, f"Preset {preset} sample_count 與 NPY 維度不符：{path.name}")
         if data.dtype.str != sidecar.get("dtype"):
             _add_error(result, f"Preset {preset} dtype 與 chunk metadata 不符：{path.name}")
-        report["chunk_count"] += 1
-        report["actual_sample_count"] += int(data.shape[1])
-        report["recoverable_until_sample_exclusive"] = max(report["recoverable_until_sample_exclusive"], start + int(data.shape[1]))
+        if data.ndim == 2:
+            report["chunk_count"] += 1
+            report["actual_sample_count"] += int(data.shape[1])
+            report["recoverable_until_sample_exclusive"] = max(
+                report["recoverable_until_sample_exclusive"], start + int(data.shape[1])
+            )
         expected_index += 1
         expected_start = start + count
     return report
@@ -342,10 +370,13 @@ def validate_session(root: Path) -> dict[str, object]:
         if not isinstance(descriptor, dict) or "num_rows" not in descriptor:
             _add_error(result, f"Preset {preset} descriptor 缺少或無效")
             continue
-        report = _validate_preset(root, str(preset), descriptor, finalized, result)
+        expected = metadata.get("preset_statistics", {}).get(str(preset), {}).get("sample_count")
+        allow_empty = str(preset) in metadata.get("presets_without_data", []) and expected == 0
+        report = _validate_preset(root, str(preset), descriptor, finalized, result, allow_empty=allow_empty)
+        if allow_empty and not report["actual_sample_count"]:
+            _add_warning(result, f"Preset {preset} 未收到可保存的資料")
         result["presets"][str(preset)] = report
         result["recoverable_until_sample_exclusive"][str(preset)] = report["recoverable_until_sample_exclusive"]
-        expected = metadata.get("preset_statistics", {}).get(str(preset), {}).get("sample_count")
         if finalized and expected is not None and int(expected) != report["actual_sample_count"]:
             _add_error(result, f"Preset {preset} metadata sample_count={expected} 與實際 {report['actual_sample_count']} 不符")
     result["status"] = "FAIL" if result["errors"] else "WARNING" if result["warnings"] else "PASS"

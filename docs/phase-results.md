@@ -44,7 +44,7 @@ Preset 2 的 16 個 Channel 僅依 runtime descriptor 稱為 Optical；未猜測
 
 真機連線、Stream、三個 Preset 的資料取得、runtime descriptor、基本 finite／非零／變化檢查皆已完成；但目前真機 Timestamp 驗證明確發現 Preset 1 有 34 次倒退，Preset 0、2 有重複與異常 Gap。這些是量測結果，尚未修改 Timestamp validation rule、門檻或 acquisition logic，因此不能將 Phase 2 標示為 COMPLETE。
 
-完整主控台輸出見 `docs/diagnostics/athena-60s-unpaired.txt`。
+完整主控台輸出保留於原本機工作區的 `docs/diagnostics/athena-60s-unpaired.txt`。
 
 ## 自動化驗證
 

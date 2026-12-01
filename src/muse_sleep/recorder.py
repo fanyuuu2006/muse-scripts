@@ -8,6 +8,7 @@ Writer，因此 Recorder 本身不會累積整段錄製的歷史資料。Writer 
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from importlib.metadata import PackageNotFoundError, version as distribution_version
 import logging
 import math
 from pathlib import Path
@@ -17,7 +18,6 @@ import time
 from typing import Callable, Protocol
 import uuid
 
-import brainflow
 import numpy as np
 from brainflow.board_shim import BoardIds, BoardShim
 
@@ -28,6 +28,78 @@ logger = logging.getLogger(__name__)
 
 RECORDER_SCHEMA_VERSION = 1
 RECORDER_VERSION = "phase-5-recorder-1"
+
+
+def _installed_brainflow_distribution_version() -> str:
+    """從已安裝套件 metadata 取得 BrainFlow Python distribution 版本。"""
+    try:
+        return distribution_version("brainflow")
+    except PackageNotFoundError:
+        return "unknown"
+
+
+def _athena_eeg_parser_semantics(board_id: int, brainflow_python_distribution_version: str,
+                                 brainflow_native_library_version: str) -> dict[str, object]:
+    """依已確認的版本規則描述 Athena EEG parser，不從數值分布推測版本。"""
+    if board_id != int(BoardIds.MUSE_S_ATHENA_BOARD):
+        return {
+            "profile": "unknown",
+            "eeg_unit": None,
+            "scale_factor_uV_per_raw_code": None,
+            "raw_midpoint_code_offset": None,
+            "status": "unknown",
+            "reason": "此 Board 不是 Muse S Athena，未套用 Athena parser profile。",
+        }
+    if brainflow_python_distribution_version != brainflow_native_library_version:
+        return {
+            "profile": "unknown",
+            "eeg_unit": None,
+            "scale_factor_uV_per_raw_code": None,
+            "raw_midpoint_code_offset": None,
+            "status": "unknown",
+            "reason": "BrainFlow Python distribution 與 Native Library 版本不一致，未套用 parser profile。",
+        }
+    if brainflow_python_distribution_version == "5.22.2":
+        return {
+            "profile": "muse_athena_brainflow_legacy_uncentered",
+            "eeg_unit": "uV",
+            "scale_factor_uV_per_raw_code": 0.40293040293040294,
+            "raw_midpoint_code_offset": 0,
+            "status": "confirmed",
+            "reason": "已確認的 BrainFlow 5.22.2 Athena parser semantics。",
+        }
+    if brainflow_python_distribution_version == "5.23.0":
+        return {
+            "profile": "muse_athena_brainflow_centered",
+            "eeg_unit": "uV",
+            "scale_factor_uV_per_raw_code": 1450 / 16383,
+            "raw_midpoint_code_offset": 8192,
+            "status": "confirmed",
+            "reason": "已確認的 BrainFlow 5.23.0 Athena parser semantics。",
+        }
+    return {
+        "profile": "unknown",
+        "eeg_unit": None,
+        "scale_factor_uV_per_raw_code": None,
+        "raw_midpoint_code_offset": None,
+        "status": "unknown",
+        "reason": "未建立此 BrainFlow distribution 版本的 Athena parser profile；未依 EEG 數值分布猜測。",
+    }
+
+
+def _session_provenance(*, board_id: int, python_version: str,
+                        brainflow_python_distribution_version: str,
+                        brainflow_native_library_version: str) -> dict[str, object]:
+    """建立可區分擷取環境與 Athena parser semantics 的 session provenance。"""
+    return {
+        "python_version": python_version,
+        "brainflow_version": brainflow_python_distribution_version,
+        "brainflow_python_distribution_version": brainflow_python_distribution_version,
+        "brainflow_native_library_version": brainflow_native_library_version,
+        "athena_eeg_parser": _athena_eeg_parser_semantics(
+            board_id, brainflow_python_distribution_version, brainflow_native_library_version
+        ),
+    }
 
 
 class ChunkWriter(Protocol):
@@ -109,6 +181,14 @@ def runtime_descriptors(board_id: int, board: BoardShim) -> dict[int, dict[str, 
     return result
 
 
+def read_preset(board, preset: int, monotonic: Callable[[], float] = time.monotonic
+                ) -> tuple[np.ndarray, float, float]:
+    """Drain one BrainFlow preset and bracket the read with host monotonic times."""
+    before = monotonic()
+    data = board.get_board_data(preset=preset)
+    return data, before, monotonic()
+
+
 class Recorder:
     """持續 drain 三個 Athena Preset，並把每個 Raw chunk 交給指定 Writer。"""
 
@@ -135,9 +215,7 @@ class Recorder:
         """讀取每個 Preset 的消費式 Buffer，立即交付 Writer，避免 Recorder 堆積歷史資料。"""
         received = {}
         for preset, state in statistics.items():
-            before = self.monotonic()
-            data = device.board.get_board_data(preset=preset)
-            after = self.monotonic()
+            data, before, after = read_preset(device.board, preset, self.monotonic)
             start, count = state.add(data)
             received[preset] = count
             if not count:
@@ -198,6 +276,12 @@ class Recorder:
                 started = True
                 start_monotonic = self.monotonic()
                 recording_start = datetime.now(timezone.utc).isoformat()
+                provenance = _session_provenance(
+                    board_id=self.board_id,
+                    python_version=sys.version,
+                    brainflow_python_distribution_version=_installed_brainflow_distribution_version(),
+                    brainflow_native_library_version=BoardShim.get_version(),
+                )
                 session_metadata = {
                     "schema_version": RECORDER_SCHEMA_VERSION,
                     "recorder_version": RECORDER_VERSION,
@@ -205,8 +289,7 @@ class Recorder:
                     "state": "recording",
                     "device": "Muse S Athena" if self.board_id == int(BoardIds.MUSE_S_ATHENA_BOARD) else "BrainFlow Board",
                     "board_id": self.board_id,
-                    "brainflow_version": getattr(brainflow, "__version__", "未知"),
-                    "python_version": sys.version,
+                    **provenance,
                     "os": platform.platform(),
                     "recording_start_wall_clock": recording_start,
                     "recording_start_monotonic_reference": 0.0,

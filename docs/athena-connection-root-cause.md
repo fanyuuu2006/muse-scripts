@@ -4,7 +4,7 @@
 
 **Phase 1 連線生命週期驗證：PASS。**
 
-目前可重現的證據顯示，既有 Windows 配對／裝置關聯狀態參與了問題：在 `Paired=True` 時，Windows WinRT 的 Uncached GATT 探索回傳 `Unreachable`，BrainFlow 隨後無法找到 control characteristic，並回傳 `BOARD_NOT_READY_ERROR:7`。移除 `MuseS-2132` 的 Windows 配對後，未重新配對、未重啟 Windows、Bluetooth 或 Athena，Uncached GATT 立即恢復 `Success`，BrainFlow 連續三次完成 `prepare_session → start_stream → 取得 Samples → stop_stream → release_session`。
+目前可重現的證據顯示，既有 Windows 配對／裝置關聯狀態參與了問題：在 `Paired=True` 時，Windows WinRT 的 Uncached GATT 探索回傳 `Unreachable`，BrainFlow 隨後無法找到 control characteristic，並回傳 `BOARD_NOT_READY_ERROR:7`。移除 `該 Athena 頭帶` 的 Windows 配對後，未重新配對、未重啟 Windows、Bluetooth 或 Athena，Uncached GATT 立即恢復 `Success`，BrainFlow 連續三次完成 `prepare_session → start_stream → 取得 Samples → stop_stream → release_session`。
 
 這項介入同時影響配對、裝置關聯與系統 GATT cache 狀態，因此不能將最終根因過度宣稱為「GATT cache 損壞」。目前較精確的結論是：**既有 Windows 配對／裝置關聯狀態造成 Uncached GATT 探索不可達，進而使 BrainFlow characteristic discovery 失敗。**
 
@@ -17,7 +17,7 @@ Athena 維持 `Paired=False`；不需要重新配對才能由 BrainFlow 使用 B
 | 實驗 | 唯一介入 | 配對狀態 | Uncached GATT | BrainFlow 結果 |
 |---|---|---|---|---|
 | C | 保留既有 Windows 配對 | `True` | `Unreachable`，0 個 service | `prepare_session()` 失敗，`BOARD_NOT_READY_ERROR:7`，0 Samples |
-| D | 在 Windows 移除 `MuseS-2132` 配對 | `False` | `Success`，3 個 service | 三輪皆成功 start／Sample／stop／release |
+| D | 在 Windows 移除 `該 Athena 頭帶` 配對 | `False` | `Success`，3 個 service | 三輪皆成功 start／Sample／stop／release |
 
 D 的每輪取得實際 Samples：
 
@@ -37,7 +37,7 @@ D 的每輪取得實際 Samples：
 - C 與 D 使用相同 Python 3.12.10、BrainFlow Python/native 5.22.2、NumPy 2.5.3、Board ID 67、timeout 15，以及相同 BrainFlow DLL 雜湊。
 - 先前曾成功的兩輪連線之 Muse App 狀態與 Windows 配對狀態沒有可靠紀錄，均維持 **unknown**，不納入因果結論。
 
-診斷產物：
+歷史診斷產物保留於原本機工作區。以下路徑供有權限的維護者對照。
 
 - `docs/diagnostics/cd/C1-gatt.txt`、`C2-reconnect/`、`C3-gatt.txt`
 - `docs/diagnostics/cd/D1-gatt.txt`、`D2-reconnect/`、`D3-gatt.txt`

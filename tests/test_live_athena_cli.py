@@ -69,6 +69,15 @@ class LiveAthenaCliTests(unittest.TestCase):
         self.assertEqual(command[command.index("--live-window") + 1], "8")
         self.assertIn("--debug", command)
 
+    def test_record_only_uses_ascii_workaround_without_live_monitor(self):
+        args = SimpleNamespace(duration=28800, drain_interval=1, progress_interval=300,
+                               live_window=10, debug=False, record=True, record_only=True)
+        command = live_athena.recorder_command(args, Path("data/sessions/example"), Path("project"))
+        self.assertIn("--recorder", command)
+        self.assertNotIn("--live", command)
+        self.assertNotIn("--discard", command)
+        self.assertEqual(command[command.index("--duration") + 1], "28800")
+
     def test_completed_run_reports_finalized_session_and_storage_pass(self):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / "session"

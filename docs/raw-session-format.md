@@ -61,6 +61,14 @@ Validator 會以 WARNING 回報 incomplete，但仍驗證已發布 chunks，並�
 SHA-256 用來偵測發布後的檔案內容變更或 corruption。它不驗證 EEG 品質、BLE 掉樣或 Timestamp
 正確性。
 
+## 桌面錄製器的附加欄位
+
+桌面錄製器沿用原本的 NPY 與 JSON sidecar。正式資料預設在 `data/sessions/`，未保存資料在 `data/sessions/.muse-pending/`，開發回放在 `data/replay-sessions/`。這些資料夾由 Git 忽略。
+
+桌面 Session 使用 `events.jsonl` 保存系統事件和手動標記。事件保留 UTC、主機 monotonic 時間、來源、錄製狀態及區段。回放錄製另外標記 `data_source=canonical_replay` 和來源量測時間。
+
+暫停或資料恢復後可產生新區段。使用 `RawSession.segment_indices(preset)` 檢查區段，再以 `iterate_chunks(preset, segment=區段編號)` 逐塊讀取。多區段資料需選擇區段或明確指定 `allow_discontinuous=True` 來讀取個別 chunks。既有單一連續區段可沿用原讀取方式。
+
 ## Reload API
 
 ```python
@@ -78,6 +86,8 @@ small_matrix = session.load_preset(0)  # 僅限記憶體可容納時
 均保持原樣；NaN 使用 NPY 原始位元表示保存。
 
 ## 儲存量估計
+
+以下是早期每秒分塊的估算。Windows GUI 約每 5 秒分塊，分塊檔數較少，原始訊號資料量相同。
 
 Athena rows 與 nominal rates 為 `256×11 + 52×9 + 64×20 = 4,564 values/s`。目前 BrainFlow
 matrix 的 dtype 為 `float64` 時，未壓縮 Raw payload 為 36,512 bytes/s。

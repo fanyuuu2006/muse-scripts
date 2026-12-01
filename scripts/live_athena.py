@@ -23,12 +23,14 @@ def recorder_command(args: object, output: Path, project: Path) -> list[str]:
     """組合既有 ASCII workaround 指令；不複製其 BrainFlow 套件處理實作。"""
     command = [
         sys.executable, str(project / "scripts" / "diagnose_ascii_path.py"),
-        "--recorder", "--live", "--user-facing",
+        "--recorder", "--user-facing",
         "--drain-interval", str(args.drain_interval),
         "--progress-interval", str(args.progress_interval),
         "--live-window", str(args.live_window),
         "--output", str(output),
     ]
+    if not getattr(args, "record_only", False):
+        command.append("--live")
     if args.duration is not None:
         command.extend(["--duration", str(args.duration)])
     if args.debug:
@@ -60,6 +62,8 @@ def main() -> int:
     parser.add_argument("--duration", type=float, default=None,
                         help="錄製秒數；省略則持續錄製直到 Ctrl+C")
     parser.add_argument("--record", action="store_true", help="同時保存 Canonical Raw Session；預設只即時查看")
+    parser.add_argument("--record-only", action="store_true",
+                        help="\u50c5\u9304\u88fd Canonical Raw Session\uff1b\u9700\u8207 --record \u4e00\u8d77\u4f7f\u7528\uff0c\u4e0d\u958b\u555f Live Monitor\u3002")
     parser.add_argument("--output", type=Path, default=None,
                         help="Session 輸出資料夾；預設自動建立 data/sessions/<session-id>")
     parser.add_argument("--drain-interval", type=float, default=1,
@@ -70,11 +74,13 @@ def main() -> int:
                         help="進階：Live Monitor 顯示最近秒數，預設 10")
     parser.add_argument("--debug", action="store_true", help="顯示完整 application 與 BrainFlow 除錯日誌")
     args = parser.parse_args()
+    if args.record_only and not args.record:
+        parser.error("--record-only 必須與 --record 一起使用")
     configure_output()
     output = args.output or default_output()
     project = Path(__file__).resolve().parents[1]
 
-    print("Muse S Athena Live Monitor\n" + "=" * 26)
+    print(("Muse S Athena Raw Recorder" if args.record_only else "Muse S Athena Live Monitor") + "\n" + "=" * 26)
     print("正在搜尋 Muse S Athena…")
     if args.record:
         print(f"Session：{output}")

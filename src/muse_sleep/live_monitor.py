@@ -70,6 +70,7 @@ class LiveMonitorCore:
         self.enabled = True
         self.disabled_reason: str | None = None
         self._lock = threading.Lock()
+        self._display_generations: dict[int, int] = {}
 
     def begin(self, metadata: dict[str, object]) -> None:
         """由 Recorder 傳入 runtime descriptor；不在此連線或建立第二個 Board。"""
@@ -85,6 +86,7 @@ class LiveMonitorCore:
             }
             self.totals = {int(preset): 0 for preset in self.descriptors}
             self.last_update_monotonic = {}
+            self._display_generations = dict.fromkeys(self._buffers, 0)
             self.storage_status = "正在錄製" if metadata.get("storage_enabled", True) else "未保存（Live only）"
 
     def publish(self, preset: int, data: np.ndarray, chunk_metadata: dict[str, object]) -> None:
@@ -92,7 +94,8 @@ class LiveMonitorCore:
         if not self.enabled:
             return
         display_copy = np.array(data, copy=True)
-        item = (int(preset), display_copy, dict(chunk_metadata))
+        preset = int(preset)
+        item = (preset, display_copy, {**chunk_metadata, "display_generation": self._display_generations.get(preset, 0)})
         try:
             self._queue.put_nowait(item)
         except queue.Full:
@@ -108,6 +111,14 @@ class LiveMonitorCore:
                 # 其他 consumer 競爭時寧可失去 display update，絕不阻塞 Recorder。
                 self.dropped_display_chunks += 1
 
+    def reset_on_next_sample(self, preset: int) -> None:
+        """Clear a stale display buffer and ignore queued chunks from before the gap."""
+        with self._lock:
+            buffer = self._buffers.get(preset)
+            if buffer is not None:
+                self._display_generations[preset] += 1
+                self._buffers[preset] = _RollingBuffer(buffer.rows, buffer.maximum_samples)
+
     @property
     def pending_count(self) -> int:
         return self._queue.qsize()
@@ -117,12 +128,12 @@ class LiveMonitorCore:
         count = 0
         while True:
             try:
-                preset, data, _ = self._queue.get_nowait()
+                preset, data, metadata = self._queue.get_nowait()
             except queue.Empty:
                 return count
             with self._lock:
                 buffer = self._buffers.get(preset)
-                if buffer is None:
+                if buffer is None or metadata["display_generation"] != self._display_generations[preset]:
                     self.dropped_display_chunks += 1
                     continue
                 buffer.append(data)

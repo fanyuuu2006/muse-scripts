@@ -8,7 +8,11 @@ import unittest
 
 import numpy as np
 
-from muse_sleep.recorder import DirectoryChunkWriter, Recorder
+from muse_sleep.recorder import (
+    DirectoryChunkWriter,
+    Recorder,
+    _session_provenance,
+)
 
 
 DESCRIPTORS = {
@@ -171,6 +175,47 @@ class RecorderTests(unittest.TestCase):
             self.assertEqual(set(metadata["descriptors"]), {"0", "1", "2"})
             self.assertEqual(metadata["raw_session_schema_version"], 1)
             self.assertEqual(metadata["session_state"], "finalized")
+            self.assertIn("brainflow_python_distribution_version", metadata)
+            self.assertIn("brainflow_native_library_version", metadata)
+            self.assertIn("athena_eeg_parser", metadata)
+
+    def test_parser_provenance_maps_confirmed_legacy_and_centered_versions(self):
+        legacy = _session_provenance(
+            board_id=67, python_version="Python test", brainflow_python_distribution_version="5.22.2",
+            brainflow_native_library_version="5.22.2",
+        )
+        centered = _session_provenance(
+            board_id=67, python_version="Python test", brainflow_python_distribution_version="5.23.0",
+            brainflow_native_library_version="5.23.0",
+        )
+
+        self.assertEqual(legacy["brainflow_version"], "5.22.2")
+        self.assertEqual(legacy["athena_eeg_parser"]["profile"], "muse_athena_brainflow_legacy_uncentered")
+        self.assertEqual(legacy["athena_eeg_parser"]["eeg_unit"], "uV")
+        self.assertEqual(legacy["athena_eeg_parser"]["scale_factor_uV_per_raw_code"], 0.40293040293040294)
+        self.assertEqual(legacy["athena_eeg_parser"]["raw_midpoint_code_offset"], 0)
+        self.assertEqual(centered["athena_eeg_parser"]["profile"], "muse_athena_brainflow_centered")
+        self.assertEqual(centered["athena_eeg_parser"]["eeg_unit"], "uV")
+        self.assertEqual(centered["athena_eeg_parser"]["scale_factor_uV_per_raw_code"], 1450 / 16383)
+        self.assertEqual(centered["athena_eeg_parser"]["raw_midpoint_code_offset"], 8192)
+
+    def test_unknown_or_mismatched_versions_are_not_misclassified(self):
+        unknown = _session_provenance(
+            board_id=67, python_version="Python 3.12.10", brainflow_python_distribution_version="5.24.0",
+            brainflow_native_library_version="5.24.0",
+        )
+        mismatch = _session_provenance(
+            board_id=67, python_version="Python 3.12.10", brainflow_python_distribution_version="5.23.0",
+            brainflow_native_library_version="5.22.2",
+        )
+
+        self.assertEqual(unknown["athena_eeg_parser"]["profile"], "unknown")
+        self.assertIsNone(unknown["athena_eeg_parser"]["scale_factor_uV_per_raw_code"])
+        self.assertIsNone(unknown["athena_eeg_parser"]["raw_midpoint_code_offset"])
+        self.assertEqual(mismatch["brainflow_python_distribution_version"], "5.23.0")
+        self.assertEqual(mismatch["brainflow_native_library_version"], "5.22.2")
+        self.assertEqual(mismatch["athena_eeg_parser"]["profile"], "unknown")
+        self.assertIn("版本不一致", mismatch["athena_eeg_parser"]["reason"])
 
 
 if __name__ == "__main__":

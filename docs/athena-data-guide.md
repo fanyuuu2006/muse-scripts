@@ -116,12 +116,12 @@ source code 沒有把它們標成 sentinel、invalid 或某種故障。本專案
 ```powershell
 # 使用已保存的 10 分鐘真機診斷資料；不連接裝置
 .\.venv\Scripts\python.exe scripts/inspect_athena_data.py `
-  --input docs/diagnostics/athena-timeline/20260917T000001Z/raw-board-data.npz `
+  --input data/private/athena-timeline/raw-board-data.npz `
   --output docs/diagnostics/athena-viewer/example
 
 # 以同一份 Preset 0 EEG 產生 PSD 與頻帶功率
 .\.venv\Scripts\python.exe scripts/analyze_eeg_bands.py `
-  --input docs/diagnostics/athena-timeline/20260917T000001Z/raw-board-data.npz `
+  --input data/private/athena-timeline/raw-board-data.npz `
   --output docs/diagnostics/eeg-bands/example
 
 # 真機短時 Viewer；中文路徑 BrainFlow DLL 問題時走既有 ASCII 暫存工具
